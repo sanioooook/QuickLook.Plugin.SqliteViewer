@@ -67,9 +67,14 @@ namespace QuickLook.Plugin.SqliteViewer
 
         private object CreateDownloadButton()
         {
+            var message = Localizer.Get(
+                en: "Viewing this file requires Microsoft Edge WebView2 to be installed. Click here to download it.",
+                zh: "查看此文件需要安装 Microsoft Edge WebView2，点击此处下载。",
+                ru: "Для просмотра этого файла необходимо установить Microsoft Edge WebView2. Нажмите здесь для загрузки.",
+                uk: "Для перегляду цього файлу необхідно встановити Microsoft Edge WebView2. Натисніть тут для завантаження.");
             var button = new Button
             {
-                Content = "Viewing this file requires Microsoft Edge WebView2 to be installed. Click here to download it.",
+                Content = message,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Padding = new Thickness(20, 6, 20, 6)

@@ -1,29 +1,117 @@
 var customKey = '##custom-sql##';
 
+// All UI strings for supported languages.
+// English is the fallback for any unsupported locale.
+var translations = {
+    en: {
+        sqlPlaceholder: 'Enter SQL query...',
+        executeQuery: 'Execute',
+        prevPage: 'Prev',
+        nextPage: 'Next',
+        pageInfo: 'Page {current} of {totalPages} · {total} records',
+        noData: 'No data',
+        customSql: 'Custom SQL Query',
+        loadTableError: 'Failed to load table list: ',
+        loadTableNotArray: 'Failed to load table list: response is not an array',
+        invalidIndex: 'Invalid index: ',
+        loadDataError: 'Failed to load data: ',
+        loadDataException: 'Error loading data: ',
+        stackInfo: '\n\nStack trace:\n',
+    },
+    zh: {
+        sqlPlaceholder: '请输入 SQL 查询语句...',
+        executeQuery: '执行查询',
+        prevPage: '上一页',
+        nextPage: '下一页',
+        pageInfo: '第 {current} 页 / 共 {totalPages} 页 / {total} 条',
+        noData: '暂无数据',
+        customSql: 'SQL 自定义查询',
+        loadTableError: '加载表列表失败: ',
+        loadTableNotArray: '加载表列表失败: 返回的数据不是数组',
+        invalidIndex: '无效的索引: ',
+        loadDataError: '加载数据失败: ',
+        loadDataException: '加载数据时发生错误: ',
+        stackInfo: '\n\n堆栈信息:\n',
+    },
+    ru: {
+        sqlPlaceholder: 'Введите SQL запрос...',
+        executeQuery: 'Выполнить',
+        prevPage: 'Назад',
+        nextPage: 'Вперёд',
+        pageInfo: 'Стр. {current} / {totalPages} · Записей: {total}',
+        noData: 'Нет данных',
+        customSql: 'Произвольный SQL запрос',
+        loadTableError: 'Не удалось загрузить список таблиц: ',
+        loadTableNotArray: 'Не удалось загрузить список таблиц: ответ не является массивом',
+        invalidIndex: 'Неверный индекс: ',
+        loadDataError: 'Не удалось загрузить данные: ',
+        loadDataException: 'Ошибка при загрузке данных: ',
+        stackInfo: '\n\nСтек вызовов:\n',
+    },
+    uk: {
+        sqlPlaceholder: 'Введіть SQL запит...',
+        executeQuery: 'Виконати',
+        prevPage: 'Назад',
+        nextPage: 'Вперед',
+        pageInfo: 'Стор. {current} / {totalPages} · Записів: {total}',
+        noData: 'Немає даних',
+        customSql: 'Довільний SQL запит',
+        loadTableError: 'Не вдалося завантажити список таблиць: ',
+        loadTableNotArray: 'Не вдалося завантажити список таблиць: відповідь не є масивом',
+        invalidIndex: 'Невірний індекс: ',
+        loadDataError: 'Не вдалося завантажити дані: ',
+        loadDataException: 'Помилка при завантаженні даних: ',
+        stackInfo: '\n\nСтек викликів:\n',
+    },
+};
+
+// Resolves locale from navigator as a fallback (used before backend is available).
+function getLocaleFromBrowser() {
+    var lang = (navigator.language || 'en').split('-')[0].toLowerCase();
+    return translations[lang] ? lang : 'en';
+}
+
 try {
     var app = new Vue({
         el: '#app',
         data: {
+            locale: getLocaleFromBrowser(),
             currentNodeName: '',
             treeNodes: [],
             sqlInput: 'select * from xxxxx limit 10',
         },
+        computed: {
+            i18n: function () {
+                return translations[this.locale] || translations['en'];
+            },
+        },
         mounted: async function () {
             that = this;
+
+            // Load locale from the backend first so all subsequent UI is correct.
+            try {
+                var locale = await chrome.webview.hostObjects.external.GetLocale();
+                if (locale && translations[locale]) {
+                    that.locale = locale;
+                }
+            } catch (e) {
+                // Keep the browser-detected locale as fallback.
+            }
+
             var tableNames = JSON.parse(await chrome.webview.hostObjects.external.GetTableNames());
             try {
                 if (Object.prototype.toString.call(tableNames) === '[object Array]') {
                     var treeNodes = tableNames.map(function (tableName) {
                         return that.genNodeInfo(false, tableName, tableName);
                     });
-                    treeNodes.push(that.genNodeInfo(true, customKey, 'SQL 自定义查询'));
+                    treeNodes.push(that.genNodeInfo(true, customKey, that.i18n.customSql));
                     that.treeNodes = treeNodes;
                     that.sqlInput = 'select * from ' + tableNames[0] + ' limit 10';
                 } else {
-                    alert('加载表列表失败: 返回的数据不是数组' + '\n\n堆栈信息:\n' + error.stack);
+                    alert(that.i18n.loadTableNotArray);
                 }
             } catch (error) {
-                alert('加载表列表失败: ' + error.message + '\n\n堆栈信息:\n' + error.stack);
+                alert(that.i18n.loadTableError + error.message + that.i18n.stackInfo + error.stack);
             }
         },
         methods: {
@@ -40,10 +128,19 @@ try {
                     pageSize: 10,
                 };
             },
+
+            // Returns the formatted page info string with values substituted.
+            tPageInfo: function (current, totalPages, total) {
+                return this.i18n.pageInfo
+                    .replace('{current}', current)
+                    .replace('{totalPages}', totalPages)
+                    .replace('{total}', total);
+            },
+
             /**
-             * 切换树节点的展开/折叠状态
-             * @param {HTMLElement} treeNode - 树节点元素
-             * @param {string} tableName - 表名或 '##custom-sql##' 标识
+             * Toggle a tree node's expanded/collapsed state.
+             * @param {Object} treeNode - The tree node object
+             * @param {number} index - Index in the treeNodes array
              */
             toggleNode: function (treeNode, index) {
                 var that = this;
@@ -54,7 +151,7 @@ try {
                     return;
                 }
                 if (index < 0 || index >= this.treeNodes.length) {
-                    alert('无效的索引:', index);
+                    alert(that.i18n.invalidIndex + index);
                     return;
                 }
                 if (treeNode.data === undefined) {
@@ -71,7 +168,7 @@ try {
             },
             renderTableData: async function (sqlQuery, index) {
                 if (index < 0 || index >= this.treeNodes.length) {
-                    alert('无效的索引:', index);
+                    alert(that.i18n.invalidIndex + index);
                     return;
                 }
                 var data = await that.getTableData(sqlQuery);
@@ -89,10 +186,10 @@ try {
                     if (res.status && Array.isArray(res.data)) {
                         return res.data;
                     } else {
-                        alert('加载数据失败: ' + (res.message || '返回的数据不是数组'));
+                        alert(that.i18n.loadDataError + (res.message || that.i18n.loadTableNotArray));
                     }
                 } catch (error) {
-                    alert('加载数据时发生错误: ' + error.message + '\n\n堆栈信息:\n' + error.stack);
+                    alert(that.i18n.loadDataException + error.message + that.i18n.stackInfo + error.stack);
                 } finally {
                     that.hideLoading();
                 }
@@ -112,37 +209,32 @@ try {
             changePageSize: async function (treeNode, index, pageSize) {
                 treeNode.currentPage = 1;
                 treeNode.pageSize = pageSize;
-                // this.set(this.treeNodes[index], "currentPage", 1);
-                // this.set(this.treeNodes[index], "pageSize", pageSize);
                 var sqlQuery = "SELECT * FROM " + treeNode.name + " LIMIT " + treeNode.pageSize + " OFFSET " + (treeNode.currentPage - 1) * treeNode.pageSize;
                 await that.renderTableData(sqlQuery, index);
             },
 
-
             /**
-            * 计算需要显示的页码范围
-            * @param {Object} node - 分页数据对象
-            * @returns {Array} - 包含页码或省略号的数组
-            */
+             * Calculates the visible page range for pagination controls.
+             * @param {Object} node - The pagination node object
+             * @returns {Array} Array of page numbers and '...' separators
+             */
             visiblePages: function (node) {
-                const totalPages = Math.ceil(node.total / node.pageSize); // 总页数
-                const currentPage = node.currentPage; // 当前页
+                const totalPages = Math.ceil(node.total / node.pageSize);
+                const currentPage = node.currentPage;
                 const range = [];
 
                 if (totalPages <= 5) {
-                    // 如果总页数小于等于5，直接显示所有页码
                     for (let i = 1; i <= totalPages; i++) {
                         range.push(i);
                     }
                 } else {
-                    // 否则，显示当前页及前后两页
                     let start = Math.max(1, currentPage - 2);
                     let end = Math.min(totalPages, currentPage + 2);
 
                     if (start > 1) {
-                        range.push(1); // 始终显示第一页
+                        range.push(1);
                         if (start > 2) {
-                            range.push('...'); // 添加省略号
+                            range.push('...');
                         }
                     }
 
@@ -152,9 +244,9 @@ try {
 
                     if (end < totalPages) {
                         if (end < totalPages - 1) {
-                            range.push('...'); // 添加省略号
+                            range.push('...');
                         }
-                        range.push(totalPages); // 始终显示最后一页
+                        range.push(totalPages);
                     }
                 }
 
@@ -171,5 +263,6 @@ try {
     });
 }
 catch (error) {
-    alert('加载表列表失败: ' + error.message + '\n\n堆栈信息:\n' + error.stack);
+    var _i18n = translations[getLocaleFromBrowser()];
+    alert(_i18n.loadTableError + error.message + _i18n.stackInfo + error.stack);
 }

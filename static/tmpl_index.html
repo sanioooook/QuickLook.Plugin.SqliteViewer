@@ -11,7 +11,7 @@
 <body>
     <div id="app">
         <div v-for="(node, index) in treeNodes" :key="index" class="tree-node">
-            <!-- 树节点 -->
+            <!-- Tree node header -->
             <div class="tree-node-title" :class="{
                     'tree-node-expanded': node.expanded,
                     'tree-node-collapsed': !node.expanded,
@@ -20,19 +20,19 @@
                 {{ index }} {{ node.label }}
             </div>
 
-            <!-- 内容容器 -->
+            <!-- Content area -->
             <div v-show="node.expanded" class="view-div">
                 <div v-if="node.isCustom">
                     <div class="sql-query">
-                        <input type="text" placeholder="请输入 SQL 查询语句..." v-model="sqlInput" />
-                        <button @click="renderTableData(sqlInput, index)">执行查询</button>
+                        <input type="text" :placeholder="i18n.sqlPlaceholder" v-model="sqlInput" />
+                        <button @click="renderTableData(sqlInput, index)">{{ i18n.executeQuery }}</button>
                     </div>
                 </div>
                 <div v-else class="pagination">
                     <div v-if="node.data && node.total > 0" class="table-container">
                         <!-- v-if="node.total >= node.pageSize" -->
-                        <button :disabled="node.currentPage === 1" @click="renderPage(node, index, node.currentPage - 1)">上一页</button>
-                        <!-- 中间页码按钮 -->
+                        <button :disabled="node.currentPage === 1" @click="renderPage(node, index, node.currentPage - 1)">{{ i18n.prevPage }}</button>
+                        <!-- Page number buttons -->
                         <template v-for="page in visiblePages(node)" :key="page">
                             <button :class="{ 'active': page === node.currentPage }" :disabled="page === '...'"
                                 @click="renderPage(node, index, page)">
@@ -40,8 +40,8 @@
                             </button>
                         </template>
                         <button :disabled="node.currentPage * node.pageSize > node.total"
-                            @click="renderPage(node, index, node.currentPage + 1)">下一页</button>
-                        第 {{ node.currentPage }} 页 / 共 {{ Math.ceil(node.total / node.pageSize) }} 页 / 共 {{ node.total }} 条记录
+                            @click="renderPage(node, index, node.currentPage + 1)">{{ i18n.nextPage }}</button>
+                        {{ tPageInfo(node.currentPage, Math.ceil(node.total / node.pageSize), node.total) }}
                         <select name="page-size" id="page-size" v-model="node.pageSize">
                             <option v-for="pageSize in [10, 20, 50, 100]" :key="pageSize" :value="pageSize"
                                 @click="changePageSize(node, index, pageSize)">
@@ -70,7 +70,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p v-else>暂无数据</p>
+                <p v-else>{{ i18n.noData }}</p>
             </div>
         </div>
     </div>

@@ -3,7 +3,8 @@ using Newtonsoft.Json.Linq;
 using QuickLook.Common.Plugin;
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -14,6 +15,38 @@ using System.Windows.Controls;
 
 namespace QuickLook.Plugin.SqliteViewer
 {
+    // Detects the system UI language and provides localized strings.
+    // Falls back to English for unsupported languages.
+    internal static class Localizer
+    {
+        private static readonly string[] _supported = { "zh", "ru", "uk" };
+        private static string _lang;
+
+        public static string Lang
+        {
+            get
+            {
+                if (_lang == null)
+                {
+                    var l = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLower();
+                    _lang = _supported.Contains(l) ? l : "en";
+                }
+                return _lang;
+            }
+        }
+
+        public static string Get(string en, string zh = null, string ru = null, string uk = null)
+        {
+            return Lang switch
+            {
+                "zh" => zh ?? en,
+                "ru" => ru ?? en,
+                "uk" => uk ?? en,
+                _ => en,
+            };
+        }
+    }
+
     class Setting
     {
         public double width = 800;
@@ -98,6 +131,9 @@ namespace QuickLook.Plugin.SqliteViewer
 
         public void Init()
         {
+            // Initialize the SQLite native library provider before any database operations.
+            SQLitePCL.Batteries.Init();
+
             // 这里进行变量初始化, 后边竟然访问不到, 不知道为啥, 所以把变量初始化放prepare了
             varInit();
             if (!File.Exists(settingPath))
@@ -110,24 +146,17 @@ namespace QuickLook.Plugin.SqliteViewer
                 File.WriteAllText(settingPath, JsonConvert.SerializeObject(settingMap, Formatting.Indented));
             }
 
-            if (!File.Exists(htmlFilePath))
+            // Always regenerate index.html from the template so updates to tmpl_index.html
+            // are picked up without requiring manual deletion of the generated file.
+            if (!File.Exists(tmplHtmlFilePath))
             {
-                // 检查模板文件是否存在
-                if (!File.Exists(tmplHtmlFilePath))
-                {
-                    throw new FileNotFoundException($"模板文件未找到: {tmplHtmlFilePath}");
-                }
-
-                // 读取模板文件内容
-                string templateContent = File.ReadAllText(tmplHtmlFilePath);
-
-                // 替换占位符
-                templateContent = templateContent.Replace("[[PLUGIN_STATIC_DIR]]", pluginStaticDir).Replace("\\", "/");
-
-                // 将内容写入 index.html
-                File.WriteAllText(htmlFilePath, templateContent);
-                Logger.Instance.Info($"已根据模板文件生成新的 HTML 文件: {htmlFilePath}");
+                throw new FileNotFoundException($"Template file not found: {tmplHtmlFilePath}");
             }
+
+            string templateContent = File.ReadAllText(tmplHtmlFilePath);
+            templateContent = templateContent.Replace("[[PLUGIN_STATIC_DIR]]", pluginStaticDir).Replace("\\", "/");
+            File.WriteAllText(htmlFilePath, templateContent);
+            Logger.Instance.Info($"Generated HTML file from template: {htmlFilePath}");
             setting = new Setting(settingPath);
             var logger = Logger.Instance;
             logger.Level = (Logger.LogLevel)setting.logLevel;
@@ -185,13 +214,18 @@ namespace QuickLook.Plugin.SqliteViewer
             }
             catch (Exception ex)
             {
-                // 如果发生错误，显示错误信息
+                // If an error occurs, display the error message
+                var errorPrefix = Localizer.Get(
+                    en: "Failed to load file",
+                    zh: "无法加载文件",
+                    ru: "Не удалось загрузить файл",
+                    uk: "Не вдалося завантажити файл");
                 context.ViewerContent = new TextBlock
                 {
-                    Text = $"无法加载文件: {ex.Message}",
+                    Text = $"{errorPrefix}: {ex.Message}",
                     TextWrapping = System.Windows.TextWrapping.Wrap
                 };
-                context.Title = "错误";
+                context.Title = Localizer.Get(en: "Error", zh: "错误", ru: "Ошибка", uk: "Помилка");
             }
 
             // 标记加载完成
@@ -232,11 +266,17 @@ namespace QuickLook.Plugin.SqliteViewer
             _filePath = filePath;
         }
 
+        // Returns the detected locale code for the frontend to use.
+        public string GetLocale()
+        {
+            return Localizer.Lang;
+        }
+
         public Task<string> LoadTableDataBySql(string sql)
         {
             try
             {
-                using (var connection = new SQLiteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
+                using (var connection = new SqliteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
                 {
                     connection.Open();
 
@@ -267,7 +307,7 @@ namespace QuickLook.Plugin.SqliteViewer
         {
             try
             {
-                using (var connection = new SQLiteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
+                using (var connection = new SqliteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
                 {
                     connection.Open();
 
@@ -305,7 +345,7 @@ namespace QuickLook.Plugin.SqliteViewer
 
         public Task<string> GetTableNames()
         {
-            using (var connection = new SQLiteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
+            using (var connection = new SqliteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
             {
                 connection.Open();
                 var query = connection.CreateCommand();
@@ -325,7 +365,7 @@ namespace QuickLook.Plugin.SqliteViewer
 
         public Task<int> GetTableRecordCount(string tableName)
         {
-            using (var connection = new SQLiteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
+            using (var connection = new SqliteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
             {
                 connection.Open();
                 var query = connection.CreateCommand();
@@ -337,7 +377,7 @@ namespace QuickLook.Plugin.SqliteViewer
 
         public Task<string> GetTableColumns(string tableName)
         {
-            using (var connection = new SQLiteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
+            using (var connection = new SqliteConnection($"Data Source={_filePath};Mode=ReadOnly;"))
             {
                 connection.Open();
                 var query = connection.CreateCommand();
@@ -355,7 +395,7 @@ namespace QuickLook.Plugin.SqliteViewer
             }
         }
 
-        public List<Dictionary<string, object>> getTableData(SQLiteConnection connection, string sql)
+        public List<Dictionary<string, object>> getTableData(SqliteConnection connection, string sql)
         {
             var query = connection.CreateCommand();
             query.CommandText = sql;
