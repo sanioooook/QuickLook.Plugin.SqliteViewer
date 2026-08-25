@@ -15,6 +15,7 @@ var translations = {
         loadTableNotArray: 'Failed to load table list: response is not an array',
         invalidIndex: 'Invalid index: ',
         loadDataError: 'Failed to load data: ',
+        loadDataNotArray: 'Returned row data is not an array',
         loadDataException: 'Error loading data: ',
         stackInfo: '\n\nStack trace:\n',
     },
@@ -30,6 +31,7 @@ var translations = {
         loadTableNotArray: '加载表列表失败: 返回的数据不是数组',
         invalidIndex: '无效的索引: ',
         loadDataError: '加载数据失败: ',
+        loadDataNotArray: '返回的行数据不是数组',
         loadDataException: '加载数据时发生错误: ',
         stackInfo: '\n\n堆栈信息:\n',
     },
@@ -45,6 +47,7 @@ var translations = {
         loadTableNotArray: 'Не удалось загрузить список таблиц: ответ не является массивом',
         invalidIndex: 'Неверный индекс: ',
         loadDataError: 'Не удалось загрузить данные: ',
+        loadDataNotArray: 'Возвращённые данные строк не являются массивом',
         loadDataException: 'Ошибка при загрузке данных: ',
         stackInfo: '\n\nСтек вызовов:\n',
     },
@@ -60,6 +63,7 @@ var translations = {
         loadTableNotArray: 'Не вдалося завантажити список таблиць: відповідь не є масивом',
         invalidIndex: 'Невірний індекс: ',
         loadDataError: 'Не вдалося завантажити дані: ',
+        loadDataNotArray: 'Повернуті дані рядків не є масивом',
         loadDataException: 'Помилка при завантаженні даних: ',
         stackInfo: '\n\nСтек викликів:\n',
     },
@@ -106,7 +110,9 @@ try {
                     });
                     treeNodes.push(that.genNodeInfo(true, customKey, that.i18n.customSql));
                     that.treeNodes = treeNodes;
-                    that.sqlInput = 'select * from ' + tableNames[0] + ' limit 10';
+                    if (tableNames.length > 0) {
+                        that.sqlInput = 'select * from ' + tableNames[0] + ' limit 10';
+                    }
                 } else {
                     alert(that.i18n.loadTableNotArray);
                 }
@@ -186,7 +192,7 @@ try {
                     if (res.status && Array.isArray(res.data)) {
                         return res.data;
                     } else {
-                        alert(that.i18n.loadDataError + (res.message || that.i18n.loadTableNotArray));
+                        alert(that.i18n.loadDataError + (res.message || that.i18n.loadDataNotArray));
                     }
                 } catch (error) {
                     alert(that.i18n.loadDataException + error.message + that.i18n.stackInfo + error.stack);
